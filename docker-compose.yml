@@ -1,0 +1,159 @@
+version: "3.9"
+
+services:
+
+  # ================================
+  # PostgreSQL Database
+  # ================================
+  postgres:
+    container_name: ms_pg_sql
+    image: postgres:15
+    environment:
+      POSTGRES_USER: tarkhan
+      POSTGRES_PASSWORD: tarkhan
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+  # ================================
+  # pgAdmin (PostgreSQL GUI Tool)
+  # ================================
+  pgadmin:
+    container_name: ms_pg_admin
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: pgadmin@pgadmin.org
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    volumes:
+      - pgadmin:/var/lib/pgadmin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+  # ================================
+  # MongoDB Database
+  # ================================
+  mongodb:
+    container_name: ms_mongo_db
+    image: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo:/data/db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: tarkhan
+      MONGO_INITDB_ROOT_PASSWORD: tarkhan
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+  # ================================
+  # Mongo Express (Mongo GUI)
+  # ================================
+  mongo-express:
+    container_name: ms_mongo_express
+    image: mongo-express
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: tarkhan
+      ME_CONFIG_MONGODB_ADMINPASSWORD: tarkhan
+      ME_CONFIG_MONGODB_SERVER: mongodb             # MongoDB service name
+      ME_CONFIG_MONGODB_AUTH_DATABASE: admin        # MongoDB auth DB
+      ME_CONFIG_BASICAUTH: "false"                  # Disable login prompt
+    depends_on:
+      - mongodb
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+  # ================================
+  # Zookeeper (Kafka üçün vacibdir)
+  # ================================
+  zookeeper:
+    container_name: ms_zookeeper
+    image: confluentinc/cp-zookeeper:7.4.3          # Stable version
+    ports:
+      - "22181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+  # ================================
+  # Kafka Broker (Kafka özü)
+  # ================================
+  kafka:
+    container_name: ms_kafka
+    image: confluentinc/cp-kafka:7.4.3               # Sabit Kafka versiyası
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: ms_zookeeper:2181    # Kafka → Zookeeper bağlantısı
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://ms_kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+  # ================================
+  # Kafka UI (Topic-ləri görmək üçün)
+  # ================================
+  kafka-ui:
+    container_name: kafka_ui
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - "8088:8080"                                 # Brauzer → http://localhost:8088
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: ms_kafka:9092
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+  # ================================
+  # MailDev (Local email test üçün)
+  # ================================
+  mail-dev:
+    container_name: ms_mail_dev
+    image: maildev/maildev
+    ports:
+      - "1080:1080"   # UI
+      - "1025:1025"   # SMTP port (Spring Mail buranı istifadə edir)
+    networks:
+      - microservices-net
+    restart: unless-stopped
+
+# ================================
+# Network
+# ================================
+networks:
+  microservices-net:
+    driver: bridge
+
+# ================================
+# Volumes (Data qalıcı saxlansın deyə)
+# ================================
+volumes:
+  postgres:
+  pgadmin:
+  mongo:

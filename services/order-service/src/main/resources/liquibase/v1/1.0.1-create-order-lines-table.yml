@@ -1,0 +1,38 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1.0.1-create-order-lines-table
+      author: Tarkhan Gurbanli
+      changes:
+        - createTable:
+            tableName: order_lines
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: order_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: product_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: double precision
+                  constraints:
+                    nullable: false
+
+        - addForeignKeyConstraint:
+            baseTableName: order_lines
+            baseColumnNames: order_id
+            constraintName: fk_orderline_order
+            referencedTableName: customer_orders
+            referencedColumnNames: id
+            onDelete: CASCADE
